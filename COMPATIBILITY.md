@@ -1,4 +1,10 @@
-# Copy It 0.6.4 — game compatibility review (2026-11-12)
+# Copy It 0.6.10 — Cities: Skylines II 1.7.0f1
+
+Build 26983845 uses the 26-parameter placement method. The new DLL checks the reviewed Game.dll SHA-256 before registering its tools. Source tree age, color variation and surface layer are carried into creation definitions. The native bulldozer job retains its fixed fields and ECS lookups. Previous 1.6 game builds use Copy It 0.6.9.
+
+Reviewed SHA-256: `7E90CBAFECCCA140F70E91FD7F57C5C4BDA5C1A7797187EB01BC05F6593B2760`.
+
+## Copy It 0.6.4 — game compatibility review (2026-11-12)
 
 The installed November Game.dll build is now accepted after API review:
 `F076DF4B70AA0F21A80345E03A052CA2273BC6754F41DAB7E63D837837A43745`.

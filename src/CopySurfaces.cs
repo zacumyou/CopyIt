@@ -30,6 +30,7 @@ namespace CopyIt {
         private void CreateSurfaceDefinition(Item item){
             var e=EntityManager.CreateEntity(typeof(CreationDefinition),typeof(Updated));surfaceDefinitions.Add(e);
             EntityManager.SetComponentData(e,new CreationDefinition{m_Prefab=item.Prefab,m_RandomSeed=item.AppearanceSeed?.m_Seed??item.Seed.GetRandom(0).NextInt()});
+            EntityManager.AddComponentData(e,new Game.Areas.SurfaceLayerData(item.SurfaceLayer));
             var nodes=EntityManager.AddBuffer<AreaNode>(e);
             foreach(var source in item.Surface){var p=MapPoint(source.m_Position);nodes.Add(new AreaNode(p,0));}
             // Native GenerateAreasSystem recognizes this closing node and marks the area complete.

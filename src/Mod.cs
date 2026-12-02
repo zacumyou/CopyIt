@@ -21,10 +21,8 @@ namespace CopyIt
         private Dictionary<string,Locale> locales;
         private bool registeredOptions;
         internal static bool LocalesRegistered;
-        // KO: 2026-11-12 배치·불도저 API 재검토. 기존 검토 빌드도 유지합니다.
-        // EN: Placement/bulldozer APIs reviewed 2026-11-12; retain the previous reviewed build.
-        internal const string TestedGameHash = "F076DF4B70AA0F21A80345E03A052CA2273BC6754F41DAB7E63D837837A43745";
-        internal const string PreviousGameHash = "AAEE15C4FA41C130ABAA1183840667E4FAAE531D67E8A9FA7536618EFFA2F86A";
+        // The 26-argument placement API requires the 1.7 game assembly.
+        internal const string TestedGameHash = "7E90CBAFECCCA140F70E91FD7F57C5C4BDA5C1A7797187EB01BC05F6593B2760";
         public void OnLoad(UpdateSystem updateSystem)
         {
             if(locales!=null)return;
@@ -49,7 +47,7 @@ namespace CopyIt
                 using(var sha=SHA256.Create()) using(var stream=File.OpenRead(typeof(Game.Tools.ToolSystem).Assembly.Location))
                     hash=BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","");
                 Diagnostics.Event("game.compatibility", hash);
-                if(hash!=TestedGameHash && hash!=PreviousGameHash) throw new InvalidOperationException($"Game DLL changed; Copy It needs compatibility review. Reviewed {TestedGameHash} or {PreviousGameHash}, actual {hash}.");
+                if(hash!=TestedGameHash) throw new InvalidOperationException($"Game DLL changed; Copy It needs compatibility review. Reviewed {TestedGameHash}, actual {hash}.");
                 updateSystem.UpdateAt<CopyVisibilityRefreshSystem>(SystemUpdatePhase.ToolUpdate);
                 updateSystem.UpdateBefore<CopyVisibilitySystem>(SystemUpdatePhase.ModificationEnd);
                 updateSystem.UpdateAt<CopyTool>(SystemUpdatePhase.ToolUpdate);

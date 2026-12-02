@@ -18,9 +18,11 @@ try {
     if((Get-FileHash (Join-Path $ManagedPath 'Game.dll')).Hash -ne $expected){throw 'Game hash is not the reviewed build'}
     $native=$game.MainModule.GetType('Game.Tools.ObjectToolBaseSystem')
     $create=@($native.Methods | Where-Object Name -eq 'CreateDefinitions')
-    if($create.Count -ne 1 -or $create[0].Parameters.Count -ne 24){throw 'Unexpected placement API'}
-    if($create[0].Parameters[22].ParameterType.FullName -ne 'Game.Tools.PlacementOverrides' -or
-       $create[0].Parameters[23].ParameterType.FullName -ne 'Unity.Jobs.JobHandle'){throw 'Unexpected placement arguments'}
+    if($create.Count -ne 1 -or $create[0].Parameters.Count -ne 26){throw 'Unexpected placement API'}
+    $ageParams = @($create[0].Parameters[21..23] | ForEach-Object { "$($_.Name)=$($_.ParameterType.FullName)" })
+    if(($ageParams -join ',') -ne 'randomizeAge=System.Boolean,age=System.Single,decorationMode=System.Boolean'){throw 'Unexpected age or decoration arguments'}
+    if($create[0].Parameters[24].ParameterType.FullName -ne 'Game.Tools.PlacementOverrides' -or
+       $create[0].Parameters[25].ParameterType.FullName -ne 'Unity.Jobs.JobHandle'){throw 'Unexpected placement arguments'}
     $job=$game.MainModule.GetType('Game.Tools.BulldozeToolSystem').NestedTypes | Where-Object Name -eq 'CreateDefinitionsJob'
     if(!$job -or !($job.Methods | Where-Object {$_.Name -eq 'Execute' -and $_.Parameters.Count -eq 0})){throw 'Bulldozer job unavailable'}
     $fixed=@{
@@ -45,5 +47,5 @@ try {
         if(!$member.Resolve()){throw "Unresolved game member: $member"}
         $resolved++
     }
-    "PASS: reviewed Game.dll hash, 24-argument placement API, $($fields.Count) native bulldozer fields, $resolved game member references. Metadata checks only; not in-game execution."
+    "PASS: reviewed Game.dll hash, 26-argument placement API, $($fields.Count) native bulldozer fields, $resolved game member references. Metadata checks only; not in-game execution."
 } finally {$mod.Dispose();$game.Dispose();$resolver.Dispose()}

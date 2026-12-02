@@ -1,3 +1,9 @@
+# 0.6.10
+
+게임 1.7.0f1에서 오브젝트를 다시 복사할 수 있습니다. 수목 나이, 색상 변형, 표면의 부지 위·아래 설정도 함께 복사합니다.
+
+Object copying works again on game version 1.7.0f1. Copies retain tree age, color variations and surface layering.
+
 # Copy It 0.6.9
 
 한국어와 중국어 간체 등에서 Copy It 패널의 글자가 네모로 표시될 수 있던 문제를 수정했습니다. 패널 제목, 버튼, 목록, 드롭다운이 게임의 언어별 글꼴을 사용합니다.

@@ -32,8 +32,10 @@ namespace CopyIt
             internal ObjectTransform Transform;
             internal RandomSeed Seed;
             internal Tree? Tree;
+            internal byte ColorVariation;
             internal PseudoRandomSeed? AppearanceSeed;
             internal CustomMeshColor[] Colors;
+            internal Game.Areas.SurfaceLayer SurfaceLayer;
             internal Game.Areas.Node[] Surface; internal bool Decal; internal quaternion DecalRotation; internal float3 DecalPosition;
             internal NetworkSnapshot Network; internal EditorContainer? Container;
         }
@@ -280,11 +282,18 @@ namespace CopyIt
                 if(!math.all(math.isfinite(item.Transform.m_Position)) || !math.all(math.isfinite(item.Transform.m_Rotation.value)))
                 {clipboard.Clear();Status=L10n.Message("CopyIt.Text.2EF99D6A15");Diagnostics.Event("copy.rejected",e+" non-finite transform");return;}
                 if(EntityManager.HasComponent<Tree>(e)) item.Tree=EntityManager.GetComponentData<Tree>(e);
+                if(EntityManager.HasComponent<MeshColorVariation>(e)) item.ColorVariation=EntityManager.GetComponentData<MeshColorVariation>(e).m_Number;
                 if(EntityManager.HasComponent<PseudoRandomSeed>(e)) item.AppearanceSeed=EntityManager.GetComponentData<PseudoRandomSeed>(e);
                 if(EntityManager.HasBuffer<CustomMeshColor>(e) && EntityManager.IsComponentEnabled<CustomMeshColor>(e))
                 { using(var colors=EntityManager.GetBuffer<CustomMeshColor>(e,true).ToNativeArray(Allocator.Temp)) item.Colors=colors.ToArray(); }
                 if(IsNetwork(e))item.Network=SnapshotNetwork(e);
-                if(IsSurface(e))item.Surface=SnapshotSurface(e);
+                if(IsSurface(e))
+                {
+                    item.Surface=SnapshotSurface(e);
+                    item.SurfaceLayer=EntityManager.HasComponent<Game.Areas.SurfaceLayerData>(e)
+                        ? EntityManager.GetComponentData<Game.Areas.SurfaceLayerData>(e).m_Layer
+                        : Game.Areas.SurfaceLayer.Below;
+                }
                 item.Decal=item.Surface==null&&item.Network==null&&IsDecal(e);
                 if(EntityManager.HasComponent<EditorContainer>(e)){item.Container=EntityManager.GetComponentData<EditorContainer>(e);if(!math.all(math.isfinite(item.Container.Value.m_Scale))||!math.isfinite(item.Container.Value.m_Intensity))throw new InvalidOperationException("Non-finite container scale/intensity");}
                 clipboard.Add(item);
@@ -418,18 +427,8 @@ namespace CopyIt
                 if(item.Decal){definition.m_Rotation=item.DecalRotation;definition.m_LocalRotation=item.DecalRotation;}
                 if(item.Container.HasValue){creation.m_SubPrefab=item.Container.Value.m_Prefab;definition.m_Scale=item.Container.Value.m_Scale;definition.m_Intensity=item.Container.Value.m_Intensity;}
                 if(item.AppearanceSeed.HasValue)creation.m_RandomSeed=item.AppearanceSeed.Value.m_Seed;
-                if(item.Tree.HasValue)
-                {
-                    var tree=item.Tree.Value;
-                    switch(tree.m_State & (TreeState.Teen|TreeState.Adult|TreeState.Elderly|TreeState.Dead))
-                    {
-                        case TreeState.Teen: definition.m_Age=0.1f+tree.m_Growth/1706.6666f;break;
-                        case TreeState.Adult: definition.m_Age=0.25f+tree.m_Growth/731.4286f;break;
-                        case TreeState.Elderly: definition.m_Age=0.6f+tree.m_Growth/731.4286f;break;
-                        case TreeState.Dead: definition.m_Age=0.95f+tree.m_Growth/5120f;break;
-                        default: definition.m_Age=tree.m_Growth/2560f;break;
-                    }
-                }
+                definition.m_ColorVariationNumber=item.ColorVariation;
+                if(item.Tree.HasValue) definition.m_Age=Game.Objects.ObjectUtils.CalculateTreeAge(item.Tree.Value);
                 return true;
             }
             return false;
@@ -454,7 +453,8 @@ namespace CopyIt
                     points.Add(new ControlPoint { m_Position=position,m_HitPosition=position,m_Rotation=Rotation(item),
                         m_Elevation=position.y-TerrainUtils.SampleHeight(ref terrain,position) });
                     CreateDefinitions(item.Prefab,item.Container?.m_Prefab??Entity.Null,Entity.Null,Entity.Null,Entity.Null,Entity.Null,city.defaultTheme,
-                        points,default,false,city.leftHandTraffic,false,false,0,0,1,0,0,item.Seed,Snap.Upright,Game.Tools.AgeMask.Mature,false,
+                        points,default,false,city.leftHandTraffic,false,false,0,0,1,0,0,item.Seed,Snap.Upright,Game.Tools.AgeMask.Mature,
+                        randomizeAge:true,age:0f,decorationMode:false,
                         overrides:default(PlacementOverrides),inputDeps:default).Complete();
                 }
             }
