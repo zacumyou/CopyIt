@@ -1,3 +1,9 @@
+# Copy It 0.6.8
+
+게임을 시작할 때 Copy It의 초기화 오류로 다른 모드와 도구 패널까지 불러오지 못할 수 있던 문제를 수정했습니다.
+
+Fixed an issue where Copy It could interrupt startup and prevent other mods and tool panels from loading.
+
 # Copy It 0.6.7
 
 - 박스나 다각형으로 최대 1,024개의 오브젝트를 한 번에 골라 복사할 수 있습니다. 도로와 장식용 넷레인만 고르면 최대 1,024구간까지 복사할 수 있습니다.

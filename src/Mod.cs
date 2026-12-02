@@ -17,7 +17,9 @@ namespace CopyIt
     {
         internal static Settings Options;
         internal static bool Ready;
-        private readonly Dictionary<string,Locale> locales=new Dictionary<string,Locale>(StringComparer.OrdinalIgnoreCase);
+        // ModManager creates IMod with GetUninitializedObject, skipping field initializers.
+        private Dictionary<string,Locale> locales;
+        private bool registeredOptions;
         internal static bool LocalesRegistered;
         // KO: 2026-11-12 배치·불도저 API 재검토. 기존 검토 빌드도 유지합니다.
         // EN: Placement/bulldozer APIs reviewed 2026-11-12; retain the previous reviewed build.
@@ -25,21 +27,24 @@ namespace CopyIt
         internal const string PreviousGameHash = "AAEE15C4FA41C130ABAA1183840667E4FAAE531D67E8A9FA7536618EFFA2F86A";
         public void OnLoad(UpdateSystem updateSystem)
         {
-            Diagnostics.Start();
-            Ready=false;
-            Options = new Settings(this);
-            AssetDatabase.global.LoadSettings("CopyIt", Options, new Settings(this));
-            Options.PrepareToolSettings();
-            Options.RegisterKeyBindings(); Options.RegisterInOptionsUI();
-            var manager=GameManager.instance.localizationManager;
-            foreach(var id in manager.GetSupportedLocales().Union(Settings.Languages,StringComparer.OrdinalIgnoreCase)){
-                var source=new Locale(Options,id);
-                manager.AddSource(id,source);
-                locales.Add(id,source);
-            }
-            LocalesRegistered=true;
+            if(locales!=null)return;
+            locales=new Dictionary<string,Locale>(StringComparer.OrdinalIgnoreCase);
             try
             {
+                Diagnostics.Start();
+                Ready=false;
+                Options = new Settings(this);
+                AssetDatabase.global.LoadSettings("CopyIt", Options, new Settings(this));
+                Options.PrepareToolSettings();
+                Options.RegisterKeyBindings(); Options.RegisterInOptionsUI();
+                registeredOptions=true;
+                var manager=GameManager.instance.localizationManager;
+                foreach(var id in manager.GetSupportedLocales().Union(Settings.Languages,StringComparer.OrdinalIgnoreCase).ToArray()){
+                    var source=new Locale(Options,id);
+                    manager.AddSource(id,source);
+                    locales.Add(id,source);
+                }
+                LocalesRegistered=true;
                 string hash;
                 using(var sha=SHA256.Create()) using(var stream=File.OpenRead(typeof(Game.Tools.ToolSystem).Assembly.Location))
                     hash=BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","");
@@ -56,16 +61,31 @@ namespace CopyIt
                 Ready=true;
                 Diagnostics.Event("mod.loaded");
             }
-            catch(Exception e) { Diagnostics.Failure("mod.load.failed", e); }
+            catch(Exception e) { Diagnostics.Failure("mod.load.failed", e); OnDispose(); }
         }
         public void OnDispose()
         {
-            World.DefaultGameObjectInjectionWorld?.GetExistingSystemManaged<CopyTool>()?.Deactivate();
-            World.DefaultGameObjectInjectionWorld?.GetExistingSystemManaged<CopyInputSystem>()?.Release();
+            var registered=locales;
+            if(registered==null)return;
+            locales=null;
             LocalesRegistered=false;
-            foreach(var pair in locales)GameManager.instance.localizationManager.RemoveSource(pair.Key,pair.Value);
-            locales.Clear();
-            Ready=false; Options?.UnregisterInOptionsUI(); Diagnostics.Stop();
+            Ready=false;
+            var world=World.DefaultGameObjectInjectionWorld;
+            if(world!=null && world.IsCreated){
+                Cleanup(()=>world.GetExistingSystemManaged<CopyTool>()?.Deactivate());
+                Cleanup(()=>world.GetExistingSystemManaged<CopyInputSystem>()?.Release());
+            }
+            foreach(var pair in registered)
+                Cleanup(()=>GameManager.instance?.localizationManager?.RemoveSource(pair.Key,pair.Value));
+            if(registeredOptions)Cleanup(()=>Options?.UnregisterInOptionsUI());
+            registeredOptions=false;
+            Options=null;
+            Cleanup(Diagnostics.Stop);
+        }
+        private static void Cleanup(Action action)
+        {
+            try { action(); }
+            catch(Exception e){ Diagnostics.Failure("mod.dispose.failed",e); }
         }
     }
 }
