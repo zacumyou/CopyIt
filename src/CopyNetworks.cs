@@ -24,15 +24,25 @@ namespace CopyIt
             internal float2 Elevation,StartElevation,EndElevation;
         }
         private Entity[] previewNetworks=Array.Empty<Entity>();
+        private readonly PreviewBuckets<int4> previewBuckets = new PreviewBuckets<int4>();
         private string lastNetworkIssue="";
         private string placementBlockReason=L10n.Message("CopyIt.Text.20FA405019");
         private void NetworkIssue(string reason){if(lastNetworkIssue==reason)return;lastNetworkIssue=reason;Diagnostics.Event("network.validation",reason);}
         private readonly List<Entity> networkDefinitions=new List<Entity>();
         private void ClearNetworkDefinitions(){foreach(var e in networkDefinitions)if(EntityManager.Exists(e))EntityManager.DestroyEntity(e);networkDefinitions.Clear();previewNetworks=Array.Empty<Entity>();}
         private void CacheNetworkPreview(){
+
             bool any=false;foreach(var item in clipboard)if(item.Network!=null){any=true;break;}
             if(!any){previewNetworks=Array.Empty<Entity>();return;}
             netTemps.CompleteDependency();using(var entities=netTemps.ToEntityArray(Allocator.Temp))previewNetworks=entities.ToArray();
+            previewBuckets.Reset(previewNetworks.Length);
+            for(int i=previewNetworks.Length-1;i>=0;i--){
+                var entity=previewNetworks[i];
+                var temp=EntityManager.GetComponentData<Temp>(entity);
+                if(temp.m_Original!=Entity.Null || (temp.m_Flags & TempFlags.Create)==0) continue;
+                var curve=EntityManager.GetComponentData<Game.Net.Curve>(entity).m_Bezier;
+                previewBuckets.Add((int4)math.floor(PreviewKey(curve)),i);
+            }
         }
         private bool ContainerMatches(Entity entity,Item item){
             if(!item.Container.HasValue)return !EntityManager.HasComponent<EditorContainer>(entity);
@@ -49,9 +59,17 @@ namespace CopyIt
             var prefab=EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab;
             if(!EntityManager.HasComponent<NetData>(prefab))return false;
             if(EntityManager.HasComponent<EditorContainer>(entity))return EntityManager.HasComponent<NetLaneData>(EntityManager.GetComponentData<EditorContainer>(entity).m_Prefab);
-            return EntityManager.HasComponent<RoadData>(prefab)||EntityManager.HasComponent<TrackData>(prefab)||EntityManager.HasComponent<PathwayData>(prefab);
+            return NetworkPrefabKind(prefab) != 0;
         }
-        private int NetworkKind(Entity entity)=>EntityManager.HasComponent<EditorContainer>(entity)?16:EntityManager.HasComponent<RoadData>(EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab)?8:64;
+        private int NetworkPrefabKind(Entity prefab)
+        {
+            if (EntityManager.HasComponent<RoadData>(prefab)) return 8;
+            if (EntityManager.HasComponent<TrackData>(prefab) || EntityManager.HasComponent<PathwayData>(prefab)) return 64;
+            // Standalone fence networks (including catenaries) use the road selection filter.
+            return World.GetOrCreateSystemManaged<PrefabSystem>().TryGetPrefab<NetFencePrefab>(prefab, out _) ? 8 : 0;
+        }
+        private int NetworkKind(Entity entity) => EntityManager.HasComponent<EditorContainer>(entity)
+            ? 16 : NetworkPrefabKind(EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab);
         private bool MeshIsDecal(Entity mesh)=>EntityManager.HasComponent<MeshData>(mesh)&&(EntityManager.GetComponentData<MeshData>(mesh).m_State&MeshFlags.Decal)!=0;
         private bool IsDecal(Entity entity)
         {
@@ -144,7 +162,8 @@ namespace CopyIt
             EntityManager.SetComponentData(definition,new CopyNetworkCourse{Value=course});
             if(item.Network.Upgrade.HasValue)EntityManager.AddComponentData(definition,item.Network.Upgrade.Value);
         }
-        private bool NetworkMatches(Entity entity,Item item)
+        private bool NetworkMatches(Entity entity,Item item) => NetworkMatches(entity,item,GeneratedCurve(item));
+        private bool NetworkMatches(Entity entity,Item item,Bezier4x3 expected)
         {
             if(!EntityManager.Exists(entity)||!EntityManager.HasComponent<Game.Net.Curve>(entity)||!EntityManager.HasComponent<Game.Net.Edge>(entity)||!EntityManager.HasComponent<PrefabRef>(entity)||EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab!=item.Prefab)return false;
             if(item.Container.HasValue&&(!EntityManager.HasComponent<EditorContainer>(entity)||EntityManager.GetComponentData<EditorContainer>(entity).m_Prefab!=item.Container.Value.m_Prefab))return false;
@@ -153,15 +172,29 @@ namespace CopyIt
                 var state=EntityManager.HasComponent<Game.Net.Elevation>(entity)?EntityManager.GetComponentData<Game.Net.Elevation>(entity).m_Elevation:float2.zero;
                 if(math.any(math.abs(state-item.Network.Elevation)>.0001f))return false;
             }
-            var a=EntityManager.GetComponentData<Game.Net.Curve>(entity).m_Bezier;var b=GeneratedCurve(item);
+            var a=EntityManager.GetComponentData<Game.Net.Curve>(entity).m_Bezier;var b=expected;
             return math.distancesq(a.a,b.a)<.0001f&&math.distancesq(a.b,b.b)<.0001f&&math.distancesq(a.c,b.c)<.0001f&&math.distancesq(a.d,b.d)<.0001f;
         }
+        private static double4 PreviewKey(Bezier4x3 curve) => new double4((double2)curve.a.xz,(double2)curve.d.xz);
         private Entity FindNetworkPreview(Item item,HashSet<Entity> used)
         {
-            foreach(var e in previewNetworks){
-                var temp=EntityManager.GetComponentData<Temp>(e);
-                if(!used.Contains(e)&&temp.m_Original==Entity.Null&&(temp.m_Flags&TempFlags.Create)!=0&&NetworkMatches(e,item))return e;
-            }
+            var expected=GeneratedCurve(item);
+            // Include adjacent metre cells within the exact curve test tolerance.
+            var min=(int4)math.floor(PreviewKey(expected)-.01);
+            var max=(int4)math.floor(PreviewKey(expected)+.01);
+            for(int x=min.x;x<=max.x;x++)
+                for(int z=min.y;z<=max.y;z++)
+                for(int endX=min.z;endX<=max.z;endX++)
+                for(int endZ=min.w;endZ<=max.w;endZ++){
+                    var cell=new int4(x,z,endX,endZ);
+                    int previous=-1;
+                    for(int i=previewBuckets.First(cell);i>=0;previous=i,i=previewBuckets.Next(i)){
+                        var entity=previewNetworks[i];
+                        if(used.Contains(entity)||!NetworkMatches(entity,item,expected))continue;
+                        previewBuckets.Consume(cell,previous,i);
+                        return entity;
+                }
+                }
             placementBlockReason=L10n.Message("CopyIt.Text.7180BB1695");
             NetworkIssue($"source={item.Source} prefab={PrefabName(item.Container?.m_Prefab??item.Prefab)} no exact new curve/height/upgrade match; temporaryEdges={previewNetworks.Length}");
             return Entity.Null;

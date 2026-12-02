@@ -77,7 +77,7 @@ const ButtonLabel=({children}:{children:React.ReactNode})=>{
  return <span className={styles.buttonLabel}>{image&&<img className={styles.labelIcon} src={image} alt=""/>}<span>{typeof children==='string'?t(children):children}</span></span>;
 };
 const Choice=({selected,children,onSelect,disabled=false,selectionMethod=false}:{selected?:boolean;children:React.ReactNode;onSelect:()=>void;disabled?:boolean;selectionMethod?:boolean})=>{
- const t=useText();return <Button style={{fontFamily:'"Noto Sans KR"'}} theme={buttonTheme} className={selected?(selectionMethod?styles.methodSelected:styles.selected):undefined} selected={selected} disabled={disabled} aria-label={typeof children==='string'?t(children):undefined} onSelect={onSelect}><ButtonLabel>{children}</ButtonLabel></Button>;
+ const t=useText();return <Button theme={buttonTheme} className={selected?(selectionMethod?styles.methodSelected:styles.selected):undefined} selected={selected} disabled={disabled} aria-label={typeof children==='string'?t(children):undefined} onSelect={onSelect}><ButtonLabel>{children}</ButtonLabel></Button>;
 };
 const CopyButton = () => { const active = useValue(active$); return <Tooltip tooltip="Copy It · Ctrl+C"><FloatingButton src={toolbarIcon} selected={active} onSelect={() => command("toggle")}/></Tooltip>; };
 function PolygonOverlay({ path }: {
@@ -178,13 +178,13 @@ const CopyPanel = () => {
                         </Button>;
                     })}</div>
                     <div className={`${styles.row} ${styles.settingsRow}`}><Choice selected={underground} onSelect={() => command("underground.include")}>{"지하 포함"}</Choice><Choice selected={!underground} onSelect={() => command("underground.exclude")}>{"지하 제외"}</Choice></div>
-                    {mode === 2 && <div className={styles.polygonActions}><span>{t("{0} / 32점 · 우클릭 한 점 취소", vertices)}</span><Button style={{ fontFamily: '"Noto Sans KR"' }} theme={buttonTheme} disabled={vertices < 3} onSelect={() => command("finish")}><ButtonLabel>{"선택 완료"}</ButtonLabel></Button></div>}
+                    {mode === 2 && <div className={styles.polygonActions}><span>{t("{0} / 32점 · 우클릭 한 점 취소", vertices)}</span><Button theme={buttonTheme} disabled={vertices < 3} onSelect={() => command("finish")}><ButtonLabel>{"선택 완료"}</ButtonLabel></Button></div>}
                     {(rectangle || polygon || searching) && <p className={styles.live}>{t("{0}영역 안 {1}개 강조", searching ? t("후보 검색 중 · ") : "", preview)}</p>}
                 </div>}
                 <HeightPicker key={copying ? "copy" : "select"} current={currentHeight}/>
                 {copying && <div className={styles.rotation}><span><span className={styles.rotationLabel}>{t("회전")}<Tooltip tooltip={t("회전 초기화")}><Button theme={buttonTheme} className={styles.rotationReset} aria-label={t("회전 초기화")} disabled={angle === 0} onSelect={() => command("rotation.reset")}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8a6.3 6.3 0 1 1 .4 5M4 3v5h5" fill="none" stroke="#eef3fa" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg></Button></Tooltip></span><b className={styles.angleValue}>{`${angle.toFixed(1)}°`}</b></span></div>}
                 {!copying && <Tooltip tooltip={t("선택한 오브젝트와 소속 부속 요소를 삭제합니다. 되돌리기는 지원하지 않습니다.")}><Button theme={buttonTheme} className={styles.deleteButton} disabled={deleting || count === 0 || vertices > 0 || searching} onSelect={() => command("delete")}><ButtonLabel>{"선택 삭제"}</ButtonLabel></Button></Tooltip>}
-                <div className={styles.actions}>{copying ? <Button style={{ fontFamily: '"Noto Sans KR"' }} theme={buttonTheme} onSelect={() => command("cancel")}><ButtonLabel>{"복사 취소 · Esc"}</ButtonLabel></Button> : <><Button style={{ fontFamily: '"Noto Sans KR"' }} theme={buttonTheme} className={styles.primary} disabled={count === 0 || vertices > 0 || searching} onSelect={() => command("copy")}><ButtonLabel>{"복사 · Ctrl+C"}</ButtonLabel></Button><Button style={{ fontFamily: '"Noto Sans KR"' }} theme={buttonTheme} disabled={count === 0 && vertices === 0} onSelect={() => command("clear")}><ButtonLabel>{"선택 해제"}</ButtonLabel></Button></>}</div>
+                <div className={styles.actions}>{copying ? <Button theme={buttonTheme} onSelect={() => command("cancel")}><ButtonLabel>{"복사 취소 · Esc"}</ButtonLabel></Button> : <><Button theme={buttonTheme} className={styles.primary} disabled={count === 0 || vertices > 0 || searching} onSelect={() => command("copy")}><ButtonLabel>{"복사 · Ctrl+C"}</ButtonLabel></Button><Button theme={buttonTheme} disabled={count === 0 && vertices === 0} onSelect={() => command("clear")}><ButtonLabel>{"선택 해제"}</ButtonLabel></Button></>}</div>
                 
                 {status && <p role="status" className={styles.status}>{t(status)}</p>}
             </div>

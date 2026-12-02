@@ -1,4 +1,4 @@
-> Published source: **0.6.6**. See [CHANGELOG.md](CHANGELOG.md) for the matching Paradox Mods update.
+> Published source: **0.6.7**. See [CHANGELOG.md](CHANGELOG.md) for the matching Paradox Mods update.
 
 # Copy It / 복사해!
 
@@ -6,7 +6,17 @@ Cities: Skylines II code mod for copying selected objects, networks and surfaces
 
 [한국어 모드 소개](모드%20소개글.ko.md) · [검증 및 테스트](TESTING.ko.md) · [개발 이력](README.ko.md)
 
-Current release: **0.6.4**, reviewed for game **1.6.4f1**. See [compatibility review](COMPATIBILITY.md) and [changelog](CHANGELOG.md).
+Current release: **0.6.7**, reviewed for game **1.6.4f1**. See [compatibility review](COMPATIBILITY.md) and [changelog](CHANGELOG.md).
+
+## 지원 언어 · Supported languages (22)
+
+한국어 · English · 简体中文 · 繁體中文 · 日本語 · Tiếng Việt · Bahasa Indonesia  
+Deutsch · Español · Français · Português (Brasil) · Русский  
+العربية الفصحى · العربية المصرية · اردو · हिन्दी · मराठी · বাংলা · తెలుగు  
+Hausa · Naijá (Nigerian Pidgin) · Kiswahili
+
+게임 언어를 자동으로 따릅니다. **옵션 → Copy It**에서 모드 언어를 따로 선택할 수 있습니다.  
+Copy It follows your game language. To switch languages, open **Options → Copy It**.
 
 ## Requirements / 요구 사항
 

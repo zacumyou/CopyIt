@@ -26,6 +26,7 @@ namespace CopyIt
                 if(!Live(root))continue;
                 if(!highlightChildren.TryGetValue(root,out var children))
                 {
+                    if(!EntityManager.HasBuffer<SubObject>(root))continue;
                     var visited=new HashSet<Entity>{root};var queue=new List<Entity>{root};int next=0;
                     while(next<queue.Count&&visited.Count<4096)
                     {
@@ -45,10 +46,11 @@ namespace CopyIt
                 foreach(var child in children)if(Live(child))wanted.Add(child);
             }
         }
+        private readonly HashSet<Entity> boundaryRoots = new HashSet<Entity>();
         private void DrawSelectionBoundaries()
         {
             if(!Active||Copying)return;
-            var roots=new HashSet<Entity>(selected);roots.UnionWith(regionPreview);
+            var roots=boundaryRoots;roots.Clear();roots.UnionWith(selected);roots.UnionWith(regionPreview);
             if(roots.Count==0)return;
             var renderer=World.GetOrCreateSystemManaged<OverlayRenderSystem>();
             var buffer=renderer.GetBuffer(out var dependency);dependency.Complete();

@@ -1,3 +1,13 @@
+# Copy It 0.6.7
+
+- 박스나 다각형으로 최대 1,024개의 오브젝트를 한 번에 골라 복사할 수 있습니다. 도로와 장식용 넷레인만 고르면 최대 1,024구간까지 복사할 수 있습니다.
+- 도로와 넷레인이 한 지점에 많이 모인 곳에서는 복사 미리보기에서 같은 구간을 반복해서 찾는 작업을 줄였습니다.
+- 복사 도구와 설정을 22개 언어로 사용할 수 있습니다. 기본값은 게임 언어이며, 옵션에서 원하는 언어를 따로 고를 수 있습니다. 패널 글꼴도 게임 언어에 맞춰 표시됩니다.
+
+- Use box or polygon selection to copy up to 1,024 objects at once. A selection made entirely of roads and decorative net lanes can contain up to 1,024 segments.
+- The placement preview does less repeated work when many roads or decorative lanes meet at the same point.
+- Use the tool and its settings in 22 languages. Copy It follows your game language by default, or you can choose another language in Options. Panel text now uses the game's font for the active game language.
+
 # 0.6.6
 
 Move It에서 선택한 오브젝트를 Ctrl+C로 복사할 수 있습니다. 데코 넷레인이 기존 도로에 영향을 주지 않아도 배치가 차단되던 조건을 완화했습니다. 복사할 유형은 체크 목록에서, 높이 기준은 드롭다운에서 고르세요. 회전값 옆 버튼으로 원래 방향을 복원할 수 있습니다.

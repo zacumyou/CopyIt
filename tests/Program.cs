@@ -1,6 +1,7 @@
 using System;
 using CopyIt;
 
+if(Array.IndexOf(args,"--network-load")>=0){NetworkLoad.Run();return;}
 int checks=0;
 SlopedItCompatibilityTests.Run();
 MoveItCompatibilityTests.Run();

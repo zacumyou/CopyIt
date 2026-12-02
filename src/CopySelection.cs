@@ -18,7 +18,9 @@ namespace CopyIt
     public partial class CopyTool
     {
         private readonly HashSet<Entity> regionPreview=new HashSet<Entity>();
-        private readonly HashSet<Entity> loggedPreview=new HashSet<Entity>();
+        private const int RegionLimit = 1024;
+        private readonly HashSet<Entity> seenSurfaces = new HashSet<Entity>();
+        private bool RegionFull => regionPreview.Count + (regionAdditive ? selected.Count : 0) >= RegionLimit;
         private readonly List<float3> polygonWorld=new List<float3>();
         private readonly List<Point2> polygonScreen=new List<Point2>();
         private float nextRegionUpdate;
@@ -37,7 +39,7 @@ namespace CopyIt
         private void SetSelectionMode(int mode){if(Copying)return;Eyedropper=false;ResetRegion();pressed=false;hover=Entity.Null;SelectionMode=mode;Status=mode==0?L10n.Message("CopyIt.Text.F6EA647C2C"):L10n.Message("CopyIt.Text.25331ED127");SyncHighlights();}
         private void ResetRegion()
         {
-            regionPreview.Clear();loggedPreview.Clear();polygonWorld.Clear();polygonScreen.Clear();
+            regionPreview.Clear();seenSurfaces.Clear();polygonWorld.Clear();polygonScreen.Clear();
             regionCommitting=false;polygonCursorValid=false;polygonCloseSnapped=false;nextRegionUpdate=0;lastRegionFilters=-1;lastRegionVertices=-1;
         }
         private void BeginRegion(){sampleCandidates.Clear();lastRegionFilters=-1;nextRegionUpdate=0;Diagnostics.Event("selection.region.begin",$"mode={SelectionMode} search=static-quadtree predicate=origin-inside");}
@@ -54,7 +56,7 @@ namespace CopyIt
             var rect=new Rect2(pressPosition.x,pressPosition.y,regionEnd.x,regionEnd.y);
             if(SelectionMode==2){
                 ProjectPolygon(!regionCommitting);
-                if(polygonScreen.Count<3){SyncHighlights();return true;}
+                if(polygonScreen.Count<3)return true;
                 rect=new Rect2(polygonScreen.Min(p=>p.X),polygonScreen.Min(p=>p.Y),polygonScreen.Max(p=>p.X),polygonScreen.Max(p=>p.Y));
             }
             var clock=Stopwatch.StartNew();
@@ -62,20 +64,17 @@ namespace CopyIt
             var tree=search.GetStaticSearchTree(true,out var dependency);dependency.Complete();
             var iterator=new RegionIterator(this,camera,rect);
             tree.Iterate(ref iterator);
-            if((Filters&88)!=0){
+            if(!RegionFull && (Filters&88)!=0){
                 var networks=World.GetOrCreateSystemManaged<Game.Net.SearchSystem>().GetNetSearchTree(true,out var netDependency);
                 netDependency.Complete();networks.Iterate(ref iterator);
             }
-            if((Filters&128)!=0){
+            if(!RegionFull && (Filters&128)!=0){
                 var surfaces=World.GetOrCreateSystemManaged<Game.Areas.SearchSystem>().GetSearchTree(true,out var surfaceDependency);surfaceDependency.Complete();
-                var areaIterator=new SurfaceRegionIterator{Region=iterator,Seen=new HashSet<Entity>()};surfaces.Iterate(ref areaIterator);iterator=areaIterator.Region;
+                seenSurfaces.Clear();
+                var areaIterator=new SurfaceRegionIterator{Region=iterator,Seen=seenSurfaces};surfaces.Iterate(ref areaIterator);iterator=areaIterator.Region;
             }
-            // No structural ECS writes until traversal ends.
-            SyncHighlights();
-            if(regionCommitting||!loggedPreview.SetEquals(regionPreview)){
-                loggedPreview.Clear();loggedPreview.UnionWith(regionPreview);
-                Diagnostics.Event("selection.region.preview",$"mode={SelectionMode} count={regionPreview.Count} nodes={iterator.Nodes} leaves={iterator.Leaves} ms={clock.Elapsed.TotalMilliseconds:F3} predicate=origin-inside entities={string.Join(",",regionPreview)}");
-            }
+            if(regionCommitting)
+                Diagnostics.Event("selection.region.preview",$"mode={SelectionMode} count={regionPreview.Count} nodes={iterator.Nodes} leaves={iterator.Leaves} ms={clock.Elapsed.TotalMilliseconds:F3}");
             return true;
         }
         private struct RegionIterator : Colossal.Collections.INativeQuadTreeIterator<Entity,QuadTreeBoundsXZ>, Colossal.Collections.IUnsafeQuadTreeIterator<Entity,QuadTreeBoundsXZ>
@@ -99,14 +98,14 @@ namespace CopyIt
             private static bool PlaneOverlaps(SelectionPlane p,float3 c,float3 e)=>p.Overlaps(c.x,c.y,c.z,e.x,e.y,e.z);
             public bool Intersect(QuadTreeBoundsXZ bounds){
                 Nodes++;
-                if(tool.regionPreview.Count+(tool.regionAdditive?tool.selected.Count:0)>=Limit)return false;
+                if(tool.RegionFull)return false;
                 var center=(bounds.m_Bounds.min+bounds.m_Bounds.max)*0.5f;
                 var extent=(bounds.m_Bounds.max-bounds.m_Bounds.min)*0.5f;
                 return PlaneOverlaps(left,center,extent)&&PlaneOverlaps(right,center,extent)&&PlaneOverlaps(bottom,center,extent)&&PlaneOverlaps(top,center,extent)&&PlaneOverlaps(near,center,extent)&&PlaneOverlaps(far,center,extent);
             }
             public void Iterate(QuadTreeBoundsXZ bounds,Entity entity){
                 Leaves++;
-                if(tool.regionPreview.Count+(tool.regionAdditive?tool.selected.Count:0)>=Limit||!tool.Live(entity))return;
+                if(tool.RegionFull||!tool.Live(entity))return;
                 bool network=tool.IsNetwork(entity);
                 if(!network&&!tool.IsSurface(entity)&&!tool.EntityManager.HasComponent<ObjectTransform>(entity))return;
                 var world=tool.SnapshotTransform(entity).m_Position;
@@ -121,7 +120,7 @@ namespace CopyIt
         private void CommitRegion()
         {
             if(!EvaluateRegion())return;if(!regionAdditive){selected.Clear();lastIndividualSelection=Entity.Null;}
-            foreach(var entity in regionPreview)if(Eligible(entity)&&selected.Count<Limit)selected.Add(entity);
+            selected.UnionWith(regionPreview);
             Diagnostics.Event("selection.region.commit",$"mode={SelectionMode} count={selected.Count}");
             ResetRegion();pressed=false;hover=Entity.Null;SyncHighlights();Status=L10n.Message("CopyIt.Text.870C5F4972", (selected.Count));
         }
@@ -149,7 +148,7 @@ namespace CopyIt
                     var sub=EntityManager.HasComponent<Game.Tools.EditorContainer>(hover)?EntityManager.GetComponentData<Game.Tools.EditorContainer>(hover).m_Prefab:Entity.Null;
                     bool added=samples.Add(prefab,sub);
                     if(sampleCandidates.Count>0){
-                        selected.Clear();foreach(var candidate in sampleCandidates)if(Eligible(candidate)&&selected.Count<Limit)selected.Add(candidate);
+                        selected.Clear();foreach(var candidate in sampleCandidates)if(Eligible(candidate)&&selected.Count<RegionLimit)selected.Add(candidate);
                     }
                     PlaySelectionSound();Status=L10n.Message("CopyIt.Text.66537D0FF9", (samples.Count));
                     Diagnostics.Event("selection.eyedropper",$"added={added} prefab={prefab} subPrefab={sub} assets={samples.Count} selected={selected.Count}");

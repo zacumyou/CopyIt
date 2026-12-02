@@ -17,6 +17,14 @@ Settings Reload(Settings value) {
     loaded.PrepareToolSettings();return loaded;
 }
 var defaults=new Settings(null);
+Check(defaults.GetLanguages().Length==23,"automatic plus 22 languages");
+foreach(var id in Settings.Languages){
+    defaults.Language=id;
+    var entries=System.Linq.Enumerable.ToDictionary(new Locale(defaults,"ko-KR").ReadEntries(null,null),pair=>pair.Key,pair=>pair.Value);
+    Check(entries["CopyIt.UI.HeightMode"]==Catalog.For(id)["CopyIt.UI.HeightMode"],"explicit language "+id);
+}
+defaults.Language="auto";
+Check(defaults.EffectiveLanguage("zh_TW")=="zh-HANT" && defaults.EffectiveLanguage("ar-EG")=="arz-EG","locale aliases");
 Check(!defaults.ResetToolSettingsOnStartup&&defaults.LastFilters==255,"first install defaults");
 for(int mode=0;mode<3;mode++)for(int filters=0;filters<256;filters++)for(int height=0;height<3;height++) {
     var loaded=Reload(new Settings(null) {LastSelectionMode=mode,LastFilters=filters,
@@ -72,3 +80,8 @@ namespace Game.Settings {
 namespace CopyIt {
     internal static class Diagnostics {internal static string PathName=>null;}
 }
+namespace CopyIt { internal static class Mod { internal static Settings Options=>null;internal static bool LocalesRegistered=>false; } }
+namespace Game.Settings { public class SettingsUIDropdownAttribute:Attribute { public SettingsUIDropdownAttribute(Type type,string method){} } }
+namespace Game.SceneFlow { public class GameManager { public static GameManager instance=>null;public GameManager localizationManager=>this;public void ReloadActiveLocale(){} } }
+namespace Game.UI.Localization { public class LocalizedString { public static LocalizedString Id(string s)=>null; public static LocalizedString Value(string s)=>null; } }
+namespace Game.UI.Widgets { public class DropdownItem<T> {public T value;public Game.UI.Localization.LocalizedString displayName;} }

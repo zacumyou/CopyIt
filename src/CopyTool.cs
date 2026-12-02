@@ -267,7 +267,7 @@ namespace CopyIt
         {
             Eyedropper=false;
             if(Deleting || Copying || pressed || regionCommitting || polygonWorld.Count>0 || selected.Count==0) return;
-            if(selected.Count(IsNetwork)>64){Status=L10n.Message("CopyIt.Text.08065C0267");Diagnostics.Event("copy.network.limit",selected.Count.ToString());return;}
+            if(selected.Count>RegionLimit && selected.Count(IsNetwork)>RegionLimit){Status=L10n.Message("CopyIt.Text.08065C0267");Diagnostics.Event("copy.network.limit",selected.Count.ToString());return;}
             int surfaceVertices=0;
             foreach(var e in selected)if(IsSurface(e))surfaceVertices+=EntityManager.GetBuffer<Game.Areas.Node>(e,true).Length;
             if(surfaceVertices>8192){Status=L10n.Message("CopyIt.Text.EC86ED9694");Diagnostics.Event("copy.surface.limit",surfaceVertices.ToString());return;}
@@ -568,9 +568,10 @@ namespace CopyIt
             World.GetOrCreateSystemManaged<Game.Audio.AudioManager>().PlayUISound(clip);
             Diagnostics.Event("placement.sound",$"success={success} count=1 clip={clip} groupObjects={clipboard.Count}");
         }
+        private readonly HashSet<Entity> wantedHighlights = new HashSet<Entity>();
         private void SyncHighlights()
         {
-            var wanted=new HashSet<Entity>(selected);
+            var wanted=wantedHighlights;wanted.Clear();wanted.UnionWith(selected);
             wanted.UnionWith(regionPreview);
             if(hover!=Entity.Null && !RegionActive) wanted.Add(hover);
             ExpandHighlightTargets(wanted);

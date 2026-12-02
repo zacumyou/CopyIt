@@ -2,6 +2,8 @@
 // EN: Registers systems in native update phases; an unreviewed game DLL fails closed.
 using System;
 using System.IO;
+using System.Linq;
+using System.Collections.Generic;
 using System.Security.Cryptography;
 using Colossal.IO.AssetDatabase;
 using Game;
@@ -15,7 +17,8 @@ namespace CopyIt
     {
         internal static Settings Options;
         internal static bool Ready;
-        private Locale en,ko;
+        private readonly Dictionary<string,Locale> locales=new Dictionary<string,Locale>(StringComparer.OrdinalIgnoreCase);
+        internal static bool LocalesRegistered;
         // KO: 2026-11-12 배치·불도저 API 재검토. 기존 검토 빌드도 유지합니다.
         // EN: Placement/bulldozer APIs reviewed 2026-11-12; retain the previous reviewed build.
         internal const string TestedGameHash = "F076DF4B70AA0F21A80345E03A052CA2273BC6754F41DAB7E63D837837A43745";
@@ -28,8 +31,13 @@ namespace CopyIt
             AssetDatabase.global.LoadSettings("CopyIt", Options, new Settings(this));
             Options.PrepareToolSettings();
             Options.RegisterKeyBindings(); Options.RegisterInOptionsUI();
-            GameManager.instance.localizationManager.AddSource("en-US",en=new Locale(Options,false));
-            GameManager.instance.localizationManager.AddSource("ko-KR",ko=new Locale(Options,true));
+            var manager=GameManager.instance.localizationManager;
+            foreach(var id in manager.GetSupportedLocales().Union(Settings.Languages,StringComparer.OrdinalIgnoreCase)){
+                var source=new Locale(Options,id);
+                manager.AddSource(id,source);
+                locales.Add(id,source);
+            }
+            LocalesRegistered=true;
             try
             {
                 string hash;
@@ -54,8 +62,9 @@ namespace CopyIt
         {
             World.DefaultGameObjectInjectionWorld?.GetExistingSystemManaged<CopyTool>()?.Deactivate();
             World.DefaultGameObjectInjectionWorld?.GetExistingSystemManaged<CopyInputSystem>()?.Release();
-            if(en!=null)GameManager.instance.localizationManager.RemoveSource("en-US",en);
-            if(ko!=null)GameManager.instance.localizationManager.RemoveSource("ko-KR",ko);
+            LocalesRegistered=false;
+            foreach(var pair in locales)GameManager.instance.localizationManager.RemoveSource(pair.Key,pair.Value);
+            locales.Clear();
             Ready=false; Options?.UnregisterInOptionsUI(); Diagnostics.Stop();
         }
     }

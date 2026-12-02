@@ -1,6 +1,6 @@
 # 사용자 번역 / User translations
 
-Copy It과 Gizmo XYZ 0.6.0은 게임의 표준 LocalizationDictionary / cs2/l10n을 사용합니다. I18N Everywhere는 선택 사항이며, 없어도 한국어·영어가 제공됩니다.
+Copy It은 게임의 표준 LocalizationDictionary / cs2/l10n으로 22개 언어를 제공합니다. 기본값은 게임 언어이며 Copy It 설정에서 언어를 직접 지정할 수 있습니다. I18N Everywhere는 선택 사항입니다.
 
 ## 번역 파일 만들기
 
@@ -8,7 +8,7 @@ Copy It과 Gizmo XYZ 0.6.0은 게임의 표준 LocalizationDictionary / cs2/l10n
 2. 지원하려는 게임 언어 코드로 이름을 바꿉니다. 예: `lang/ja-JP.json`, `lang/de-DE.json`.
 3. JSON의 왼쪽 키는 그대로 두고 오른쪽 문구만 번역합니다. UTF-8로 저장합니다. `{0}`, `{1}` 등의 자리표시자는 보존하되 문장 안의 순서는 바꿀 수 있습니다.
 4. I18N Everywhere를 활성화하고 게임에서 해당 언어를 선택합니다. 파일 변경 후 I18N의 Reload를 사용합니다. 이미 표시된 UI가 갱신되지 않으면 언어를 전환하거나 게임을 다시 실행합니다.
-5. 기존 한국어/영어 문구를 덮어쓰려면 I18N 설정의 **Enable overwrite / 덮어쓰기**가 필요합니다.
+5. 기존 내장 번역 문구를 덮어쓰려면 I18N 설정의 **Enable overwrite / 덮어쓰기**가 필요합니다.
 
 이 모드의 `lang`에는 도구 UI·툴팁·상태 메시지가 들어 있습니다. 설정 메뉴와 단축키 이름까지 포함한 전체 사전은 I18N 개발자 메뉴에서 해당 모드의 `Locale` 소스를 선택해 내보낼 수 있습니다. 게임의 `Options.*` 키도 동일한 JSON에 추가할 수 있습니다.
 
@@ -16,7 +16,7 @@ Copy It과 Gizmo XYZ 0.6.0은 게임의 표준 LocalizationDictionary / cs2/l10n
 
 ## 업데이트와 별도 번역팩
 
-기본 `en-US.json`/`ko-KR.json`은 모드 업데이트 시 갱신됩니다. 직접 수정한 파일은 별도 보관하세요. 배포하거나 업데이트와 분리해서 관리하려면 I18N의 별도 언어팩 기능을 이용하는 편이 좋습니다.
+내장 언어별 JSON 파일은 모드 업데이트 시 갱신됩니다. 직접 수정한 파일은 별도 보관하세요. 배포하거나 업데이트와 분리해서 관리하려면 I18N의 별도 언어팩 기능을 이용하는 편이 좋습니다.
 
 확인한 I18N 구현은 `ModsData/<이름>Localization/i18n.json`이 있는 언어팩을 지원합니다(새 모드 탐색 및 언어팩 로딩 옵션 필요). 번역 파일은 그 폴더 아래 `Localization/<언어코드>/CopyIt.json` 또는 `GizmoXYZ.json`에 둡니다. `i18n.json` 예:
 
