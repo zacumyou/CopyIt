@@ -1,3 +1,9 @@
+# Copy It 0.6.9
+
+한국어와 중국어 간체 등에서 Copy It 패널의 글자가 네모로 표시될 수 있던 문제를 수정했습니다. 패널 제목, 버튼, 목록, 드롭다운이 게임의 언어별 글꼴을 사용합니다.
+
+Fixed missing characters that could appear as boxes in the Copy It panel, including in Korean and Simplified Chinese. Panel titles, buttons, lists and dropdowns now use the game's language-specific fonts.
+
 # Copy It 0.6.8
 
 게임을 시작할 때 Copy It의 초기화 오류로 다른 모드와 도구 패널까지 불러오지 못할 수 있던 문제를 수정했습니다.
