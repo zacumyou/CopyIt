@@ -1,49 +1,98 @@
-// KO: UTC 이벤트 로그는 용량에 따라 분할됩니다. 공개 저장소나 배포물에는 개인 실행 로그를 넣지 않습니다.
-// EN: UTC event logs rotate by size. Do not ship personal runtime logs in source or release packages.
+// UTC event logs rotate by size and are independent of the game's logger.
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
-using Colossal.Logging;
 
 namespace CopyIt
 {
     internal static class Diagnostics
     {
         private static readonly object Gate = new object();
-        private static readonly ILog Log = LogManager.GetLogger("CopyIt").SetShowsErrorsInUI(false);
+        private const long MaxLogBytes = 8 * 1024 * 1024;
         private static StreamWriter writer;
+        private static long lastPreviewLog;
         private static int part;
         private static string directory, session;
+
         internal static string PathName { get; private set; }
-        internal static void Start()
+
+        internal static void Start(string logDirectory = null)
         {
-            directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)+"Low", "Colossal Order", "Cities Skylines II", "Logs", "CopyIt");
-            session = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff");
-            try { Directory.CreateDirectory(directory); Open(); } catch (Exception e) { Log.Error(e,"Cannot open Copy It event log"); }
-            Event("session.start", "Copy It " + typeof(Mod).Assembly.GetName().Version.ToString(3));
-        }
-        private static void Open()
-        {
-            PathName = Path.Combine(directory, session + "-" + part++ + ".log");
-            writer = new StreamWriter(new FileStream(PathName, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite), new UTF8Encoding(false)) { AutoFlush = true };
-        }
-        internal static void Event(string action, string details = "")
-        {
-            string line = DateTime.UtcNow.ToString("O") + " | " + action + " | " + L10n.ForLog(details).Replace("\r", "\\r").Replace("\n", "\\n");
             lock (Gate)
             {
-                try { if (writer != null && writer.BaseStream.Length > 8*1024*1024) { writer.Dispose(); Open(); } writer?.WriteLine(line); }
-                catch (Exception e) { writer = null; Log.Error(e,"Copy It file logging failed"); }
+                Close();
+                PathName = null;
+                directory = logDirectory ?? Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + "Low",
+                    "Colossal Order", "Cities Skylines II", "Logs", "CopyIt");
+                session = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff");
+                part = 0;
+                try
+                {
+                    Directory.CreateDirectory(directory);
+                    Open();
+                }
+                catch (Exception) { Close(); }
             }
-            Log.Info(line);
+
+            Event("session.start", "Copy It " + typeof(Diagnostics).Assembly.GetName().Version.ToString(3));
         }
+
+        private static void Open()
+        {
+            var path = Path.Combine(directory, session + "-" + part++ + ".log");
+            writer = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.ReadWrite), new UTF8Encoding(false));
+            writer.AutoFlush = true;
+            PathName = path;
+        }
+
+        // Called on the tool thread. Each new preview gets an immediate entry.
+        internal static bool ShouldLogPreview(bool updating, long timestamp)
+        {
+            if (updating && timestamp - lastPreviewLog < Stopwatch.Frequency)
+                return false;
+
+            lastPreviewLog = timestamp;
+            return true;
+        }
+
+        internal static void Event(string action, string details = "")
+        {
+            lock (Gate)
+            {
+                if (writer == null)
+                    return;
+
+                try
+                {
+                    if (writer.BaseStream.Length > MaxLogBytes)
+                    {
+                        Close();
+                        Open();
+                    }
+
+                    var text = L10n.ForLog(details).Replace("\r", "\\r").Replace("\n", "\\n");
+                    writer.WriteLine($"{DateTime.UtcNow:O} | {action} | {text}");
+                }
+                catch (Exception) { Close(); }
+            }
+        }
+
         internal static void Failure(string action, Exception error) => Event(action, error.ToString());
-        internal static void Stop() { Event("session.end"); lock(Gate) { writer?.Dispose(); writer=null; } }
+
+        internal static void Stop()
+        {
+            Event("session.end");
+            lock (Gate) { Close(); }
+        }
+
+        private static void Close()
+        {
+            var stream = writer;
+            writer = null;
+            try { stream?.Dispose(); }
+            catch (Exception) { }
+        }
     }
 }
-
-
-
-
-
-

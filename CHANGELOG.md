@@ -1,3 +1,9 @@
+# 0.6.11
+
+복사 미리보기를 움직일 때 로그가 과도하게 쌓이던 문제를 줄였습니다. 게임의 로그 출력 오류가 복사 미리보기에 영향을 주지 않도록 수정했습니다.
+
+Reduced repeated log entries while moving the copy preview. Game logging errors can no longer interrupt Copy It's preview through its diagnostic output.
+
 # 0.6.10
 
 게임 1.7.0f1에서 오브젝트를 다시 복사할 수 있습니다. 수목 나이, 색상 변형, 표면의 부지 위·아래 설정도 함께 복사합니다.

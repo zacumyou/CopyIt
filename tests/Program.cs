@@ -4,6 +4,7 @@ using CopyIt;
 if(Array.IndexOf(args,"--network-load")>=0){NetworkLoad.Run();return;}
 int checks=0;
 SlopedItCompatibilityTests.Run();
+DiagnosticsTests.Run();
 MoveItCompatibilityTests.Run();
 // Junction reconstruction may delete generated children, but must preserve independent neighbors.
 bool Scope(int e)=>DeletionScope.Allows(e,x=>x==1,x=>x==3?2:x==5?4:x==6?3:0,x=>x==4,x=>x==2);

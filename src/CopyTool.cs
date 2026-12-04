@@ -458,7 +458,9 @@ namespace CopyIt
                         overrides:default(PlacementOverrides),inputDeps:default).Complete();
                 }
             }
-            Diagnostics.Event(previewExists?"preview.update":"preview.begin",$"count={clipboard.Count} anchor={point} absolute={Absolute} groundSnap={GroundSnap}");
+            if (Diagnostics.ShouldLogPreview(previewExists, System.Diagnostics.Stopwatch.GetTimestamp()))
+                Diagnostics.Event(previewExists ? "preview.update" : "preview.begin",
+                    $"count={clipboard.Count} anchor={point} absolute={Absolute} groundSnap={GroundSnap}");
             previewExists=true;dirty=false;
         }
         private void ClearPreview()
