@@ -38,14 +38,19 @@ namespace CopyIt {
         }
         private bool SurfaceMatches(Entity entity,Item item){
             if(!EntityManager.Exists(entity)||!EntityManager.HasComponent<PrefabRef>(entity)||EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab!=item.Prefab||!EntityManager.HasBuffer<AreaNode>(entity))return false;
-            var nodes=EntityManager.GetBuffer<AreaNode>(entity,true);if(nodes.Length!=item.Surface.Length)return false;
-            for(int i=0;i<nodes.Length;i++)if(math.distancesq(nodes[i].m_Position,MapPoint(item.Surface[i].m_Position))>.0001f)return false;
-            return EntityManager.HasComponent<Game.Areas.Area>(entity)&&(EntityManager.GetComponentData<Game.Areas.Area>(entity).m_Flags&Game.Areas.AreaFlags.Complete)!=0;
+            if(!EntityManager.HasComponent<Game.Areas.Area>(entity) ||
+               (EntityManager.GetComponentData<Game.Areas.Area>(entity).m_Flags & Game.Areas.AreaFlags.Complete)==0)return false;
+            var nodes=EntityManager.GetBuffer<AreaNode>(entity,true);
+            int actualCount=nodes.Length, expectedCount=item.Surface.Length;
+            if(actualCount>3 && math.all(nodes[0].m_Position==nodes[actualCount-1].m_Position))actualCount--;
+            if(expectedCount>3 && math.all(item.Surface[0].m_Position==item.Surface[expectedCount-1].m_Position))expectedCount--;
+            return actualCount==expectedCount && PlacementMath.SameSurfaceRing(actualCount,
+                (i,j)=>math.distancesq(nodes[j].m_Position,MapPoint(item.Surface[i].m_Position))<=.0001f);
         }
         private Entity FindSurfacePreview(Item item,HashSet<Entity> used){
             surfaceTemps.CompleteDependency();using(var entities=surfaceTemps.ToEntityArray(Allocator.Temp))foreach(var e in entities){
                 var t=EntityManager.GetComponentData<Temp>(e);
-                if(!used.Contains(e)&&t.m_Original==Entity.Null&&(t.m_Flags&TempFlags.Create)!=0&&SurfaceMatches(e,item))return e;
+                if(!used.Contains(e)&&IsNewPreview(t)&&SurfaceMatches(e,item))return e;
             }
             placementBlockReason=L10n.Message("CopyIt.Text.49EBCB1F74");return Entity.Null;
         }

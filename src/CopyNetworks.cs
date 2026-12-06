@@ -39,7 +39,7 @@ namespace CopyIt
             for(int i=previewNetworks.Length-1;i>=0;i--){
                 var entity=previewNetworks[i];
                 var temp=EntityManager.GetComponentData<Temp>(entity);
-                if(temp.m_Original!=Entity.Null || (temp.m_Flags & TempFlags.Create)==0) continue;
+                if(!IsNewPreview(temp)) continue;
                 var curve=EntityManager.GetComponentData<Game.Net.Curve>(entity).m_Bezier;
                 previewBuckets.Add((int4)math.floor(PreviewKey(curve)),i);
             }
@@ -228,94 +228,39 @@ namespace CopyIt
                 Diagnostics.Event("network.candidate",$"entity={entity} prefab={EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab} original={temp.m_Original} flags={temp.m_Flags} start={edge.m_Start} end={edge.m_End} a={curve.a} b={curve.b} c={curve.c} d={curve.d}");
             }
         }
-        // KO: 네이티브 재생성용 참조는 실제 형상/연결이 그대로일 때만 허용합니다.
-        // EN: Allow native regeneration references only when geometry and connectivity are unchanged.
-        private bool UnchangedNetworkReference(Entity entity,Temp temp,out string reason)
-        {
-            reason="missing original";
-            var original=temp.m_Original;
-            if(!EntityManager.Exists(original)||EntityManager.HasComponent<Deleted>(original))return false;
-            reason="destructive flags";
-            if((temp.m_Flags&(TempFlags.Create|TempFlags.Delete|TempFlags.Replace|TempFlags.Combine|TempFlags.Duplicate))!=0)return false;
-            reason="prefab or container changed";
-            if(!SameNetworkComponent<PrefabRef>(entity,original)||!SameNetworkComponent<EditorContainer>(entity,original))return false;
-            reason="owner changed";
-            var ownerA=EntityManager.HasComponent<Owner>(entity)?OriginalNetworkEntity(EntityManager.GetComponentData<Owner>(entity).m_Owner):Entity.Null;
-            var ownerB=EntityManager.HasComponent<Owner>(original)?EntityManager.GetComponentData<Owner>(original).m_Owner:Entity.Null;
-            if(ownerA!=ownerB)return false;
-            reason="upgrade changed";
-            var upgradeA=EntityManager.HasComponent<Game.Net.Upgraded>(entity)?EntityManager.GetComponentData<Game.Net.Upgraded>(entity):default;
-            var upgradeB=EntityManager.HasComponent<Game.Net.Upgraded>(original)?EntityManager.GetComponentData<Game.Net.Upgraded>(original):default;
-            if(!upgradeA.Equals(upgradeB))return false;
-            // KO: 재계산된 노드 회전/곡선 길이는 배치 위험이 아닙니다. 실제 위치는 1cm까지 허용합니다.
-            // EN: Recomputed node rotation/curve length are harmless; allow up to 1cm positional drift.
-            reason="position, curve or elevation changed beyond 1cm";
-            if(!SameReferenceGeometry(entity,original))return false;
-            reason="endpoints changed";
-            bool edge=EntityManager.HasComponent<Game.Net.Edge>(entity);
-            if(edge!=EntityManager.HasComponent<Game.Net.Edge>(original))return false;
-            if(edge){
-                var a=EntityManager.GetComponentData<Game.Net.Edge>(entity);var b=EntityManager.GetComponentData<Game.Net.Edge>(original);
-                if(OriginalNetworkEntity(a.m_Start)!=b.m_Start||OriginalNetworkEntity(a.m_End)!=b.m_End)return false;
-            }
-            reason="connected edges changed";
-            {
-                var expected=new List<Entity>();var actual=new List<Entity>();
-                if(EntityManager.HasBuffer<Game.Net.ConnectedEdge>(original))foreach(var entry in EntityManager.GetBuffer<Game.Net.ConnectedEdge>(original,true))expected.Add(entry.m_Edge);
-                if(EntityManager.HasBuffer<Game.Net.ConnectedEdge>(entity))foreach(var entry in EntityManager.GetBuffer<Game.Net.ConnectedEdge>(entity,true))actual.Add(OriginalNetworkEntity(entry.m_Edge));
-                if(!NetworkReferencePolicy.SameConnections(expected,actual))return false;
-            }
-            reason="connected nodes changed";
-            {
-                var expected=new List<Entity>();var actual=new List<Entity>();
-                if(EntityManager.HasBuffer<Game.Net.ConnectedNode>(original))foreach(var entry in EntityManager.GetBuffer<Game.Net.ConnectedNode>(original,true))expected.Add(entry.m_Node);
-                if(EntityManager.HasBuffer<Game.Net.ConnectedNode>(entity))foreach(var entry in EntityManager.GetBuffer<Game.Net.ConnectedNode>(entity,true))actual.Add(OriginalNetworkEntity(entry.m_Node));
-                if(!NetworkReferencePolicy.SameConnections(expected,actual))return false;
-            }
-            reason="";
-            return true;
-        }
-        private bool SameReferenceGeometry(Entity a,Entity b)
-        {
-            bool node=EntityManager.HasComponent<Game.Net.Node>(a),curve=EntityManager.HasComponent<Game.Net.Curve>(a);
-            if(node!=EntityManager.HasComponent<Game.Net.Node>(b)||curve!=EntityManager.HasComponent<Game.Net.Curve>(b))return false;
-            if(node&&!NearReferencePoint(EntityManager.GetComponentData<Game.Net.Node>(a).m_Position,EntityManager.GetComponentData<Game.Net.Node>(b).m_Position))return false;
-            if(curve){
-                var x=EntityManager.GetComponentData<Game.Net.Curve>(a).m_Bezier;var y=EntityManager.GetComponentData<Game.Net.Curve>(b).m_Bezier;
-                if(!NearReferencePoint(x.a,y.a)||!NearReferencePoint(x.b,y.b)||!NearReferencePoint(x.c,y.c)||!NearReferencePoint(x.d,y.d))return false;
-            }
-            var ea=EntityManager.HasComponent<Game.Net.Elevation>(a)?EntityManager.GetComponentData<Game.Net.Elevation>(a).m_Elevation:float2.zero;
-            var eb=EntityManager.HasComponent<Game.Net.Elevation>(b)?EntityManager.GetComponentData<Game.Net.Elevation>(b).m_Elevation:float2.zero;
-            return NetworkReferencePolicy.WithinPositionTolerance(math.lengthsq(ea-eb));
-        }
-        private static bool NearReferencePoint(float3 a,float3 b)=>NetworkReferencePolicy.WithinPositionTolerance(math.distancesq(a,b));
-        private Entity OriginalNetworkEntity(Entity entity)=>EntityManager.HasComponent<Temp>(entity)&&EntityManager.GetComponentData<Temp>(entity).m_Original!=Entity.Null?EntityManager.GetComponentData<Temp>(entity).m_Original:entity;
-        private bool SameNetworkComponent<T>(Entity a,Entity b) where T:unmanaged,IComponentData
-        {
-            bool present=EntityManager.HasComponent<T>(a);
-            return present==EntityManager.HasComponent<T>(b)&&(!present||EntityManager.GetComponentData<T>(a).Equals(EntityManager.GetComponentData<T>(b)));
-        }
         private bool ValidateNetworkTopology(List<Entity> roots,bool temporary)
         {
             var mapping=new NodeMapping<Entity>();
-            var copiedEdges=new HashSet<Entity>(roots);
             for(int i=0;i<roots.Count;i++){
                 var item=clipboard[i];if(item.Network==null)continue;
                 if(!EntityManager.HasComponent<Game.Net.Edge>(roots[i]))return false;
                 var edge=EntityManager.GetComponentData<Game.Net.Edge>(roots[i]);
-                if(!Node(item.Network.Start,edge.m_Start,MapNode(item,true))||!Node(item.Network.End,edge.m_End,MapNode(item,false))){placementBlockReason=L10n.Message("CopyIt.Text.8A2C02B034");NetworkIssue($"source={item.Source} new-only topology mismatch");return false;}
+                if(!Node(item.Network.Start,edge.m_Start,MapNode(item,true))||!Node(item.Network.End,edge.m_End,MapNode(item,false))){placementBlockReason=L10n.Message("CopyIt.Text.8A2C02B034");NetworkIssue($"source={item.Source} copied junction topology mismatch");return false;}
             }
             return true;
             bool Node(Entity source,Entity target,float3 position){
-                // NodeAlignSystem recomputes non-standalone junction positions from the new
-                // connected curves. Curve matching and the bijection below constrain geometry.
-                if(!EntityManager.HasComponent<Game.Net.Node>(target)||!math.all(math.isfinite(EntityManager.GetComponentData<Game.Net.Node>(target).m_Position)))return false;
-                if(EntityManager.HasComponent<Game.Net.Standalone>(target)&&math.distancesq(EntityManager.GetComponentData<Game.Net.Node>(target).m_Position,position)>=.0001f)return false;
-                if(target==source||!EntityManager.Exists(target)||EntityManager.HasComponent<Deleted>(target))return false;
-                if(temporary&&(!EntityManager.HasComponent<Temp>(target)||EntityManager.GetComponentData<Temp>(target).m_Original!=Entity.Null||(EntityManager.GetComponentData<Temp>(target).m_Flags&TempFlags.Create)==0))return false;
-                if(EntityManager.HasBuffer<Game.Net.ConnectedEdge>(target)){
-                    var connected=EntityManager.GetBuffer<Game.Net.ConnectedEdge>(target,true);
-                    for(int i=0;i<connected.Length;i++)if(!copiedEdges.Contains(connected[i].m_Edge)&&!EntityManager.HasComponent<Deleted>(connected[i].m_Edge))return false;
+                if(!EntityManager.HasComponent<Game.Net.Node>(target) || EntityManager.HasComponent<Deleted>(target))
+                    return false;
+                var actualPosition=EntityManager.GetComponentData<Game.Net.Node>(target).m_Position;
+                if(!math.all(math.isfinite(actualPosition)))
+                    return false;
+                if(EntityManager.HasComponent<Game.Net.Standalone>(target) && math.distancesq(actualPosition,position)>=.0001f)
+                    return false;
+
+                // Existing junctions and their temporary previews represent the same node.
+                if(temporary && EntityManager.HasComponent<Temp>(target))
+                {
+                    var temp=EntityManager.GetComponentData<Temp>(target);
+                    if((temp.m_Flags & TempFlags.Delete)!=0)
+                        return false;
+                    if(temp.m_Original!=Entity.Null)
+                    {
+                        if(!Live(temp.m_Original) || !EntityManager.HasComponent<Game.Net.Node>(temp.m_Original))
+                            return false;
+                        target=temp.m_Original;
+                    }
+                    else if((temp.m_Flags & TempFlags.Create)==0)
+                        return false;
                 }
                 return mapping.Add(source,target);
             }

@@ -20,6 +20,38 @@ namespace CopyIt
             return absolute ? sourceY : terrainAtAnchor + (sourceY - minimumY);
         }
         public static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+        // Permit minor native alignment while still identifying the intended preview root.
+        internal static float ObjectPreviewScore(float distanceSquared, float rotationDot)
+        {
+            const float maxOffsetSquared = .05f * .05f;
+            const float minRotationDot = .9990482f; // cos(5 degrees / 2)
+            if (!(distanceSquared >= 0f && distanceSquared <= maxOffsetSquared &&
+                rotationDot >= minRotationDot && rotationDot <= 1.00001f))
+                return float.PositiveInfinity;
+            return distanceSquared + Math.Max(0f, 1f - rotationDot);
+        }
+
+        internal static bool SameSurfaceRing(int count, Func<int,int,bool> matches)
+        {
+            if (count < 3)
+                return false;
+            for (int start = 0; start < count; start++)
+            {
+                if (!matches(0, start))
+                    continue;
+                for (int direction = 1; direction >= -1; direction -= 2)
+                {
+                    int vertex = 1;
+                    while (vertex < count && matches(vertex, (start + direction * vertex + count) % count))
+                        vertex++;
+                    if (vertex == count)
+                        return true;
+                }
+            }
+            return false;
+        }
+
         public static bool InBox(float x, float y, float ax, float ay, float bx, float by) =>
             x >= Math.Min(ax,bx) && x <= Math.Max(ax,bx) && y >= Math.Min(ay,by) && y <= Math.Max(ay,by);
     }

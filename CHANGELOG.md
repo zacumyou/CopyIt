@@ -1,3 +1,9 @@
+# 0.6.13
+
+기존 도로에 연결되거나 주변 교차로와 도로 부속 요소가 갱신되는 위치에도 복사본을 배치할 수 있습니다. 게임의 배치 오류 무시 설정을 따르며, 작은 위치·각도 보정이나 같은 표면의 꼭짓점 순서 차이로 복사가 막히는 경우를 줄였습니다.
+
+Copies can now be placed where they connect to existing roads or update nearby junctions and road details. Copy It respects the game's placement error override and allows minor alignment adjustments and equivalent surface outlines.
+
 # 0.6.11
 
 복사 미리보기를 움직일 때 로그가 과도하게 쌓이던 문제를 줄였습니다. 게임의 로그 출력 오류가 복사 미리보기에 영향을 주지 않도록 수정했습니다.

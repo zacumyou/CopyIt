@@ -8,7 +8,6 @@ namespace CopyIt
     {
         private readonly Dictionary<T,T> forward=new Dictionary<T,T>(),reverse=new Dictionary<T,T>();
         public bool Add(T source,T target){
-            if(EqualityComparer<T>.Default.Equals(source,target))return false;
             if(forward.TryGetValue(source,out var mapped)&&!EqualityComparer<T>.Default.Equals(mapped,target))return false;
             if(reverse.TryGetValue(target,out var original)&&!EqualityComparer<T>.Default.Equals(original,source))return false;
             forward[source]=target;reverse[target]=source;return true;

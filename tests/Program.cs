@@ -5,6 +5,7 @@ if(Array.IndexOf(args,"--network-load")>=0){NetworkLoad.Run();return;}
 int checks=0;
 SlopedItCompatibilityTests.Run();
 DiagnosticsTests.Run();
+PlacementScenarioTests.Run();
 MoveItCompatibilityTests.Run();
 // Junction reconstruction may delete generated children, but must preserve independent neighbors.
 bool Scope(int e)=>DeletionScope.Allows(e,x=>x==1,x=>x==3?2:x==5?4:x==6?3:0,x=>x==4,x=>x==2);
@@ -21,17 +22,12 @@ void Near(float actual,float expected,string name,float tolerance=0.0001f)
 void Check(bool condition,string name) { if(!condition)throw new Exception(name);checks++; }
 
 // KO: 재생성 참조의 순서 변경만 허용. EN: Only reordering may pass reference connectivity checks.
-Check(NetworkReferencePolicy.SameConnections(new[]{1,2},new[]{2,1}),"unchanged reordered network reference");
-Check(NetworkReferencePolicy.SameConnections(Array.Empty<int>(),Array.Empty<int>()),"empty network reference");
-Check(!NetworkReferencePolicy.SameConnections(new[]{1,2},new[]{1,3}),"new external connection blocked");
-Check(!NetworkReferencePolicy.SameConnections(new[]{1,2},new[]{1}),"missing connection blocked");
-Check(!NetworkReferencePolicy.SameConnections(new[]{1,2},new[]{1,1}),"duplicate cannot hide removed connection");
-Check(!NetworkReferencePolicy.SameConnections(new[]{1},new[]{1,2}),"additional copied edge blocked");
-Check(NetworkReferencePolicy.WithinPositionTolerance(0.000025f),"5mm regeneration accepted");
-Check(NetworkReferencePolicy.WithinPositionTolerance(0.0001f),"1cm regeneration accepted");
-Check(!NetworkReferencePolicy.WithinPositionTolerance(0.0004f),"2cm relocation blocked");
-Check(!NetworkReferencePolicy.WithinPositionTolerance(float.NaN),"invalid reference geometry blocked");
-Check(!NetworkReferencePolicy.WithinPositionTolerance(float.PositiveInfinity),"infinite reference geometry blocked");
+Check(NetworkReferencePolicy.AllowsExistingEdit(true,false,false),"road connection reference allowed");
+Check(NetworkReferencePolicy.AllowsExistingEdit(true,false,true),"native road modification or replacement allowed");
+Check(!NetworkReferencePolicy.AllowsExistingEdit(true,true,false),"standalone road deletion blocked");
+Check(NetworkReferencePolicy.AllowsExistingEdit(false,false,false),"unchanged non-network original allowed");
+Check(!NetworkReferencePolicy.AllowsExistingEdit(false,false,true),"non-network replacement blocked");
+Check(!NetworkReferencePolicy.AllowsExistingEdit(false,true,false),"non-network removal blocked");
 // Translate the complete road profile rigidly; destination terrain does not reshape it.
 Near(PlacementMath.Height(0,0,4,false),4,"ground road start 0 to 4");
 Near(PlacementMath.Height(11,0,4,false),15,"ground road end 11 to 15");
@@ -120,7 +116,7 @@ Check(Frustum(0,0,1,2),"node crossing near plane retained");
 var nodes=new NodeMapping<int>();
 Check(nodes.Add(1,101),"new junction");Check(nodes.Add(1,101),"shared junction stays shared");
 Check(!nodes.Add(1,102),"shared junction split rejected");Check(!nodes.Add(2,101),"separate junction merge rejected");
-Check(!nodes.Add(3,3),"source node reuse rejected");Check(nodes.Add(2,102),"second fresh junction");
+Check(nodes.Add(3,3),"the engine may reconnect to an existing source node");Check(nodes.Add(2,102),"second fresh junction");
 for(int i=0;i<10000;i++){
     float x=(float)random.NextDouble()*100,z=(float)random.NextDouble()*100,y=(float)random.NextDouble()*20;
     float angle=(float)random.NextDouble()*360,t=(float)random.NextDouble();

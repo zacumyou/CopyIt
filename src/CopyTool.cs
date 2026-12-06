@@ -484,58 +484,120 @@ namespace CopyIt
                     if(item.Network!=null){var net=FindNetworkPreview(item,used);if(net==Entity.Null)return false;used.Add(net);roots.Add(net);continue;}
                     if(item.Surface!=null){var surface=FindSurfacePreview(item,used);if(surface==Entity.Null)return false;used.Add(surface);roots.Add(surface);continue;}
                     Entity match=Entity.Null;
+                    float bestScore=float.PositiveInfinity;
+                    var position=Position(item);
+                    var rotation=Rotation(item);
                     foreach(var entity in entities)
                     {
                         if(used.Contains(entity) || EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab!=item.Prefab)continue;
                         var temp=EntityManager.GetComponentData<Temp>(entity);
-                        if(temp.m_Original!=Entity.Null || (temp.m_Flags&TempFlags.Create)==0)continue;
+                        if(!IsNewPreview(temp))continue;
                         var transform=EntityManager.GetComponentData<ObjectTransform>(entity);
-                        if(math.distancesq(transform.m_Position,Position(item))<0.0001f && math.abs(math.dot(transform.m_Rotation.value,Rotation(item).value))>0.9999f && ContainerMatches(entity,item)) {match=entity;break;}
+                        var score=PlacementMath.ObjectPreviewScore(math.distancesq(transform.m_Position,position),
+                            math.abs(math.dot(transform.m_Rotation.value,rotation.value)));
+                        if(score>=bestScore || !ContainerMatches(entity,item))continue;
+                        match=entity;
+                        bestScore=score;
+                        if(score==0f)break;
                     }
                     if(match==Entity.Null) {placementBlockReason=L10n.Message("CopyIt.Text.B6CFF5C6A1");return false;}
                     used.Add(match); roots.Add(match);ApplyAppearance(match,item);
                 }
-                // Do not approve a native operation that would remove or relocate existing objects.
+                // Native road connections may update existing edges and nodes.
                 allTemps.CompleteDependency();
                 using(var everyTemp=allTemps.ToEntityArray(Allocator.Temp)) foreach(var entity in everyTemp)
                 {
-                    var t=EntityManager.GetComponentData<Temp>(entity);
-                    if(t.m_Original!=Entity.Null && (EntityManager.HasComponent<Game.Net.Edge>(entity)||EntityManager.HasComponent<Game.Net.Node>(entity)))
-                    {
-                        if(UnchangedNetworkReference(entity,t,out var reason))continue;
-                        placementBlockReason=L10n.Message("CopyIt.Text.F60301C3C7");
-                        NetworkIssue($"existing network changed: entity={entity} original={t.m_Original} flags={t.m_Flags} reason={reason}");
-                        return false;
-                    }
-                    if(t.m_Original!=Entity.Null && (t.m_Flags&(TempFlags.Delete|TempFlags.Modify|TempFlags.Replace))!=0) {placementBlockReason=L10n.Message("CopyIt.Text.F23EA9C557");return false;}
+                    var temp=EntityManager.GetComponentData<Temp>(entity);
+                    if(temp.m_Original==Entity.Null)
+                        continue;
+
+                    bool delete=(temp.m_Flags & TempFlags.Delete)!=0;
+                    bool modify=(temp.m_Flags & (TempFlags.Modify | TempFlags.Replace | TempFlags.Combine))!=0;
+                    bool network=modify && IsNetworkOrDependent(temp.m_Original);
+                    if(NetworkReferencePolicy.AllowsExistingEdit(network,delete,modify))
+                        continue;
+
+                    placementBlockReason=L10n.Message("CopyIt.Text.F23EA9C557");
+                    NetworkIssue($"existing entity blocked: entity={entity} original={temp.m_Original} flags={temp.m_Flags}");
+                    return false;
                 }
             }
             m_ErrorQuery.CompleteDependency();
-            if(!m_ErrorQuery.IsEmptyIgnoreFilter){placementBlockReason=L10n.Message("CopyIt.Text.8773C036EE");return false;}
+            if(!GetAllowApply()){placementBlockReason=L10n.Message("CopyIt.Text.8773C036EE");return false;}
             return roots.Count==clipboard.Count && ValidateNetworkTopology(roots,true);
         }
+        private static bool IsNewPreview(Temp temp) =>
+            temp.m_Original==Entity.Null &&
+            (temp.m_Flags & (TempFlags.Create | TempFlags.Delete | TempFlags.Cancel))==TempFlags.Create;
+
+        private bool IsNetworkOrDependent(Entity original)
+        {
+            // Check the live ownership chain, never infer ownership from proximity.
+            for (int depth=0; depth<16 && Live(original); depth++)
+            {
+                if(EntityManager.HasComponent<Game.Net.Edge>(original) || EntityManager.HasComponent<Game.Net.Node>(original))
+                    return true;
+                if(!EntityManager.HasComponent<Owner>(original))
+                    return false;
+                original=EntityManager.GetComponentData<Owner>(original).m_Owner;
+            }
+            return false;
+        }
+
         private bool VerifyPlacement()
         {
             int applied=0, exactCount=0;
             for(int i=0;i<pending.Count;i++)
             {
                 var entity=pending[i];
-                if(!Live(entity)) {Diagnostics.Event("placement.unconfirmed",entity.ToString());continue;}
-                if(i<clipboard.Count) ApplyAppearance(entity,clipboard[i]);
+                if(i>=clipboard.Count || !TryVerifyCreated(entity,clipboard[i],out bool exact))
+                {
+                    Diagnostics.Event("placement.unconfirmed",entity.ToString());
+                    continue;
+                }
+                ApplyAppearance(entity,clipboard[i]);
                 applied++;
-                if(i<clipboard.Count&&clipboard[i].Network!=null){bool valid=NetworkMatches(entity,clipboard[i]);if(valid)exactCount++;Diagnostics.Event(valid?"placement.network.created":"placement.network.mismatch",entity.ToString());continue;}
-                if(i<clipboard.Count&&clipboard[i].Surface!=null){bool valid=SurfaceMatches(entity,clipboard[i]);if(valid)exactCount++;Diagnostics.Event(valid?"placement.surface.created":"placement.surface.mismatch",entity.ToString());continue;}
-                var position=EntityManager.GetComponentData<ObjectTransform>(entity).m_Position;
-                var transform=EntityManager.GetComponentData<ObjectTransform>(entity);
-                bool exact=i<clipboard.Count && EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab==clipboard[i].Prefab && math.distancesq(position,Position(clipboard[i]))<0.0001f && math.abs(math.dot(transform.m_Rotation.value,Rotation(clipboard[i]).value))>0.9999f && ContainerMatches(entity,clipboard[i]);
                 if(exact)exactCount++;
-                Diagnostics.Event(exact?"placement.created":"placement.height.mismatch",$"entity={entity} position={position}");
+                Diagnostics.Event(exact?"placement.created":"placement.adjusted",$"entity={entity} source={clipboard[i].Source}");
             }
             Status=L10n.Message("CopyIt.Text.2FEE64A9B3", (applied), (pending.Count));
-            bool success=applied==pending.Count && exactCount==pending.Count && ValidateNetworkTopology(pending,false);
+            bool success=applied==pending.Count;
+            if(success)ValidateNetworkTopology(pending,false);
             Diagnostics.Event(success?"placement.complete":"placement.incomplete",Status+" exact="+exactCount);pending.Clear();
             if(success)PlaySound(true);
             return success;
+        }
+
+        private bool TryVerifyCreated(Entity entity,Item item,out bool exact)
+        {
+            exact=false;
+            if(!Live(entity) || !EntityManager.HasComponent<PrefabRef>(entity) ||
+               EntityManager.GetComponentData<PrefabRef>(entity).m_Prefab!=item.Prefab || !ContainerMatches(entity,item))
+                return false;
+
+            if(item.Network!=null)
+            {
+                if(!IsNetwork(entity))return false;
+                exact=NetworkMatches(entity,item);
+                return exact || CurvePoints(EntityManager.GetComponentData<Game.Net.Curve>(entity).m_Bezier)
+                    .All(point=>math.all(math.isfinite(point)));
+            }
+            if(item.Surface!=null)
+            {
+                if(!IsSurface(entity) ||
+                   (EntityManager.GetComponentData<Game.Areas.Area>(entity).m_Flags & Game.Areas.AreaFlags.Complete)==0)return false;
+                exact=SurfaceMatches(entity,item);
+                if(exact)return true;
+                foreach(var node in EntityManager.GetBuffer<Game.Areas.Node>(entity,true))
+                    if(!math.all(math.isfinite(node.m_Position)))return false;
+                return true;
+            }
+            if(!EntityManager.HasComponent<ObjectTransform>(entity))return false;
+            var transform=EntityManager.GetComponentData<ObjectTransform>(entity);
+            if(!math.all(math.isfinite(transform.m_Position)) || !math.all(math.isfinite(transform.m_Rotation.value)))return false;
+            exact=math.distancesq(transform.m_Position,Position(item))<.0001f &&
+                math.abs(math.dot(transform.m_Rotation.value,Rotation(item).value))>.9999f;
+            return true;
         }
         private void ApplyAppearance(Entity entity,Item item)
         {
