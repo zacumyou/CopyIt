@@ -1,3 +1,9 @@
+# 0.6.14
+
+선택 삭제 시 연결된 도로 부속 요소나 선택 밖의 관련 오브젝트가 포함되어도 작업을 중단하지 않습니다. 일부만 삭제할 수 있는 경우에도 가능한 대상을 삭제합니다.
+
+Bulk deletion now continues when the game includes related objects outside the selection. If only part of the selection can be deleted, Copy It proceeds with the available deletions.
+
 # 0.6.13
 
 기존 도로에 연결되거나 주변 교차로와 도로 부속 요소가 갱신되는 위치에도 복사본을 배치할 수 있습니다. 게임의 배치 오류 무시 설정을 따르며, 작은 위치·각도 보정이나 같은 표면의 꼭짓점 순서 차이로 복사가 막히는 경우를 줄였습니다.

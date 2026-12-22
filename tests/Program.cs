@@ -7,13 +7,7 @@ SlopedItCompatibilityTests.Run();
 DiagnosticsTests.Run();
 PlacementScenarioTests.Run();
 MoveItCompatibilityTests.Run();
-// Junction reconstruction may delete generated children, but must preserve independent neighbors.
-bool Scope(int e)=>DeletionScope.Allows(e,x=>x==1,x=>x==3?2:x==5?4:x==6?3:0,x=>x==4,x=>x==2);
-if(!Scope(1)||Scope(2)||!Scope(3)||!Scope(4)||!Scope(5)||!Scope(6)||Scope(7))throw new Exception("deletion junction scope regression");
-if(DeletionScope.Allows(8,x=>false,x=>x==8?9:8,x=>false,x=>false))throw new Exception("cyclic ownership accepted");
-checks+=8;
-if(!DeletionScope.Allows(0,x=>throw new Exception("null original queried selection"),x=>throw new Exception("null original queried owner"),x=>throw new Exception("null original queried node"),x=>throw new Exception("null original queried junction")))throw new Exception("transient deletion incorrectly rejected");
-checks++;
+DeletionPreviewTests.Run();
 void Near(float actual,float expected,string name,float tolerance=0.0001f)
 {
     if(Math.Abs(actual-expected)>tolerance || float.IsNaN(actual))throw new Exception(name+": "+actual+" != "+expected);
